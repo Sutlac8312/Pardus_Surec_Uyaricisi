@@ -11,7 +11,13 @@ from datetime import datetime
 from math import isfinite
 from pathlib import Path
 from time import sleep
-from typing import List, Literal, Optional, TypedDict
+from typing import Dict, List, Literal, Optional, TypedDict
+
+
+VARSAYILAN_ARALIK = 2.0
+VARSAYILAN_ESIK = 85.0
+VARSAYILAN_ARDISIK = 3
+VARSAYILAN_KAYIT = Path("surec_uyarilari.log")
 
 
 class Surec(TypedDict):
@@ -25,6 +31,29 @@ class Olcum(TypedDict):
     cpu_yuzde: Optional[float]
     ram_yuzde: float
     surecler: List[Surec]
+
+
+class EsikIzleyici:
+    def __init__(self, cpu_esik: float, ram_esik: float, ardisik: int):
+        self.esikler = {"CPU": cpu_esik, "RAM": ram_esik}
+        self.ardisik = ardisik
+        self.sayaclar = {"CPU": 0, "RAM": 0}
+
+    def uyarilar(self, kullanimlar: Dict[str, Optional[float]]) -> List[str]:
+        uyarilar = []
+        for kaynak, esik in self.esikler.items():
+            kullanim = kullanimlar[kaynak]
+            if kullanim is None or kullanim <= esik:
+                self.sayaclar[kaynak] = 0
+                continue
+
+            self.sayaclar[kaynak] += 1
+            if self.sayaclar[kaynak] == self.ardisik:
+                uyarilar.append(
+                    f"UYARI: Sistem {kaynak} kullanımı {yuzde_metni(kullanim)}. "
+                    f"{yuzde_metni(esik)} eşiği {self.ardisik} ölçümdür aşılıyor."
+                )
+        return uyarilar
 
 
 def pozitif_saniye(metin: str) -> float:
@@ -54,19 +83,19 @@ def secenekleri_oku() -> argparse.Namespace:
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument(
-        "--aralik", type=pozitif_saniye, default=2.0, metavar="SANİYE",
+        "--aralik", type=pozitif_saniye, default=VARSAYILAN_ARALIK, metavar="SANİYE",
         help="Ölçümler arasındaki bekleme süresi",
     )
     parser.add_argument(
-        "--cpu-esik", type=yuzde, default=85.0, metavar="YÜZDE",
+        "--cpu-esik", type=yuzde, default=VARSAYILAN_ESIK, metavar="YÜZDE",
         help="Sistem CPU kullanım eşiği",
     )
     parser.add_argument(
-        "--ram-esik", type=yuzde, default=85.0, metavar="YÜZDE",
+        "--ram-esik", type=yuzde, default=VARSAYILAN_ESIK, metavar="YÜZDE",
         help="Sistem RAM kullanım eşiği",
     )
     parser.add_argument(
-        "--ardisik", type=pozitif_tamsayi, default=3, metavar="SAYI",
+        "--ardisik", type=pozitif_tamsayi, default=VARSAYILAN_ARDISIK, metavar="SAYI",
         help="Uyarı için gereken ardışık eşik aşımı sayısı",
     )
     parser.add_argument(
@@ -74,7 +103,7 @@ def secenekleri_oku() -> argparse.Namespace:
         help="Her listede gösterilecek en fazla süreç sayısı",
     )
     parser.add_argument(
-        "--kayit-dosyasi", type=Path, default=Path("surec_uyarilari.log"), metavar="DOSYA",
+        "--kayit-dosyasi", type=Path, default=VARSAYILAN_KAYIT, metavar="DOSYA",
         help="Uyarıların ekleneceği metin dosyası",
     )
     return parser.parse_args()
@@ -84,30 +113,42 @@ def yuzde_metni(deger: Optional[float]) -> str:
     return "-" if deger is None else f"%{deger:.1f}"
 
 
-def surec_listesini_goster(
+def en_yuksek_surecler(
     surecler: List[Surec],
     alan: Literal["cpu_yuzde", "ram_yuzde"],
-    kaynak: str,
     sinir: int,
-) -> None:
+) -> List[Surec]:
     puanli_surecler = []
     for surec in surecler:
         kullanim = surec[alan]
         if kullanim is not None:
             puanli_surecler.append((kullanim, surec))
     puanli_surecler.sort(key=lambda kayit: kayit[0], reverse=True)
+    return [surec for _, surec in puanli_surecler[:sinir]]
+
+
+def gorunen_surec_adi(ad: str) -> str:
+    return "".join(karakter if karakter.isprintable() else "?" for karakter in ad)
+
+
+def surec_listesini_goster(
+    surecler: List[Surec],
+    alan: Literal["cpu_yuzde", "ram_yuzde"],
+    kaynak: str,
+    sinir: int,
+) -> None:
+    sirali_surecler = en_yuksek_surecler(surecler, alan, sinir)
 
     print(f"\nEn çok {kaynak} kullanan süreçler")
-    if not puanli_surecler:
+    if not sirali_surecler:
         print("Gösterilecek ölçüm yok.")
         return
 
     print(f"{'PID':>7}  {'CPU':>8}  {'RAM':>8}  Süreç")
-    for _, surec in puanli_surecler[:sinir]:
-        ad = "".join(karakter if karakter.isprintable() else "?" for karakter in surec["ad"])
+    for surec in sirali_surecler:
         print(
             f"{surec['pid']:>7}  {yuzde_metni(surec['cpu_yuzde']):>8}  "
-            f"{yuzde_metni(surec['ram_yuzde']):>8}  {ad}"
+            f"{yuzde_metni(surec['ram_yuzde']):>8}  {gorunen_surec_adi(surec['ad'])}"
         )
 
 
@@ -124,8 +165,7 @@ def main() -> int:
         )
         return 1
 
-    esikler = {"CPU": secenekler.cpu_esik, "RAM": secenekler.ram_esik}
-    ardisik_asim = {"CPU": 0, "RAM": 0}
+    esik_izleyici = EsikIzleyici(secenekler.cpu_esik, secenekler.ram_esik, secenekler.ardisik)
 
     try:
         olcumcu = Olcumcu()
@@ -142,20 +182,9 @@ def main() -> int:
                 surec_listesini_goster(olcum["surecler"], "cpu_yuzde", "CPU", secenekler.surec_sayisi)
                 surec_listesini_goster(olcum["surecler"], "ram_yuzde", "RAM", secenekler.surec_sayisi)
 
-                for kaynak, kullanim in kullanimlar.items():
-                    esik = esikler[kaynak]
-                    if kullanim is None or kullanim <= esik:
-                        ardisik_asim[kaynak] = 0
-                        continue
-
-                    ardisik_asim[kaynak] += 1
-                    if ardisik_asim[kaynak] == secenekler.ardisik:
-                        uyari = (
-                            f"UYARI: Sistem {kaynak} kullanımı {yuzde_metni(kullanim)}. "
-                            f"{yuzde_metni(esik)} eşiği {secenekler.ardisik} ölçümdür aşılıyor."
-                        )
-                        print(uyari, flush=True)
-                        print(f"{zaman} {uyari}", file=kayit, flush=True)
+                for uyari in esik_izleyici.uyarilar(kullanimlar):
+                    print(uyari, flush=True)
+                    print(f"{zaman} {uyari}", file=kayit, flush=True)
 
                 sleep(secenekler.aralik)
     except KeyboardInterrupt:

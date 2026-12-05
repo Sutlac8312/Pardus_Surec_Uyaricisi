@@ -4,7 +4,25 @@ BİL461 kapsamında geliştirilen bu komut satırı aracı, Pardus’ta sistemin
 
 ## Çalıştırma
 
-Pardus’ta Python 3 ile çalıştırılır. `surec_uyarici.py` ve ölçüm verilerini sağlayan `olcum.py` aynı dizinde olmalıdır. Repo dizininde çalıştırın.
+Ölçüm katmanı Linux’un `/proc` dosya sistemini kullanır. Hedef ortam **Pardus 25.2 XFCE**. Uygulama Debian masaüstünde de çalıştırılabilir. Projeyi indirdikten veya teslim ZIP’ini açtıktan sonra Python dosyalarının bulunduğu klasörde terminal açın. Teslim ZIP’inde bu klasör `source_code/` dizinidir.
+
+### Grafik arayüz
+
+Pardus veya Debian’da grafik arayüzün Tkinter paketi için şu komutları çalıştırın.
+
+```bash
+sudo apt update
+sudo apt install python3 python3-tk
+python3 arayuz.py
+```
+
+CPU ve RAM eşiklerini, örnekleme aralığını ve uyarı için gereken ardışık ölçüm sayısını ayarlayıp **İzlemeyi başlat** düğmesine basın. CPU ve RAM grafikleri son 36 ölçümü gösterir. Kesikli çizgi uyarı eşiğini işaretler. Süreç tablosunu CPU veya RAM kullanımına göre sıralayabilirsiniz.
+
+Uyarılar pencerenin altındaki **Uyarı geçmişi** alanında görünür ve `surec_uyarilari.log` dosyasına yazılır. Demoda RAM eşiğini `1`, aralığı `1` ve ardışık ölçüm sayısını `2` yaparak uyarıyı gözlemleyebilirsiniz.
+
+### Komut satırı
+
+Komut satırı sürümü Python 3 standart kütüphanesini kullanır.
 
 ```bash
 python3 surec_uyarici.py
