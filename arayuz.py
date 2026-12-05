@@ -39,6 +39,7 @@ CPU = "#72e2ca"
 RAM = "#ffca78"
 UYARI = "#ff9a87"
 GRAFIK_KAPASITESI = 36
+OLAY_TARAMA_MS = 500
 DURUM_ADLARI = {
     "R": "Çalışıyor veya hazır",
     "S": "Kesilebilir bekleme",
@@ -134,6 +135,7 @@ class IzlemePenceresi:
         pencere.configure(bg=ZEMIN)
         pencere.protocol("WM_DELETE_WINDOW", self.kapat)
         self.zamanlayici = None
+        self.olay_zamanlayici = None
         self.surecler = []
         self.surec_satirlari = {}
         self.io_hizlari = {}
@@ -154,12 +156,8 @@ class IzlemePenceresi:
         ust = tk.Frame(govde, bg=ZEMIN)
         ust.grid(row=0, column=0, sticky="ew", pady=(0, 12))
         etiket(ust, "Pardus Süreç Uyarıcısı", baslik).pack(side="left")
-        self.arka_plan_dugmesi = ttk.Button(
-            ust, text="Arka plana al", command=pencere.iconify, state="disabled",
-        )
-        self.arka_plan_dugmesi.pack(side="right", padx=(10, 0))
         self.durum = etiket(ust, "İzleme hazır", renk=IKINCIL)
-        self.durum.configure(wraplength=200, justify="right")
+        self.durum.configure(wraplength=285, justify="right")
         self.durum.pack(side="right", padx=(12, 0))
 
         grafikler = tk.Frame(govde, bg=ZEMIN)
@@ -278,7 +276,7 @@ class IzlemePenceresi:
         if bastan or kutu.tag_ranges("bilgi"):
             kutu.delete("1.0", "end")
         kutu.insert("end", metin, etiket_adi)
-        kutu.see("end")
+        kutu.see("1.0" if bastan else "end")
         kutu.configure(state="disabled")
 
     def bicimleri_ayarla(self, normal, sabit):
@@ -333,7 +331,25 @@ class IzlemePenceresi:
         self.cpu.sifirla(cpu_esik)
         self.ram.sifirla(ram_esik)
         self.dugmeleri_ayarla(True)
+        self.olay_zamanlayici = self.pencere.after(0, self.olaylari_olc)
         self.zamanlayici = self.pencere.after(0, self.olc)
+
+    def olaylari_olc(self):
+        try:
+            surecler = self.olcumcu.surec_bilgileri()
+        except OSError:
+            # Bir tarama başarısız olduğunda son geçerli süreç listesi korunur.
+            pass
+        else:
+            olaylar = self.olay_izleyici.guncelle(surecler)
+            if olaylar:
+                zaman = datetime.now()
+                self.olay_satirlari.extendleft(
+                    f"{zaman:%H:%M:%S}  {olay}  ·  PID {pid}  ·  {gorunen_surec_adi(ad)}\n"
+                    for olay, pid, ad in olaylar
+                )
+                self.gecmise_yaz(self.olay_gecmisi, "".join(self.olay_satirlari), bastan=True)
+        self.olay_zamanlayici = self.pencere.after(OLAY_TARAMA_MS, self.olaylari_olc)
 
     def olc(self):
         self.zamanlayici = None
@@ -349,14 +365,6 @@ class IzlemePenceresi:
             self.surecler = olcum["surecler"]
             self.io_hizlari = self.io_izleyici.guncelle(self.surecler)
             self.tabloyu_guncelle()
-            if olcum["surecler_okundu"]:
-                olaylar = self.olay_izleyici.guncelle(self.surecler)
-                if olaylar:
-                    self.olay_satirlari.extend(
-                        f"{zaman:%H:%M:%S}  {olay}  ·  PID {pid}  ·  {gorunen_surec_adi(ad)}\n"
-                        for olay, pid, ad in olaylar
-                    )
-                    self.gecmise_yaz(self.olay_gecmisi, "".join(self.olay_satirlari), bastan=True)
 
             if uyarilar:
                 zamanli = [f"{zaman:%Y-%m-%d %H:%M:%S}  {uyari}" for uyari in uyarilar]
@@ -421,7 +429,6 @@ class IzlemePenceresi:
     def dugmeleri_ayarla(self, izleniyor):
         self.baslat_dugmesi.configure(state="disabled" if izleniyor else "normal")
         self.durdur_dugmesi.configure(state="normal" if izleniyor else "disabled")
-        self.arka_plan_dugmesi.configure(state="normal" if izleniyor else "disabled")
         for girdi in self.girdiler.values():
             girdi.configure(state="disabled" if izleniyor else "normal")
 
@@ -429,6 +436,9 @@ class IzlemePenceresi:
         if self.zamanlayici is not None:
             self.pencere.after_cancel(self.zamanlayici)
             self.zamanlayici = None
+        if self.olay_zamanlayici is not None:
+            self.pencere.after_cancel(self.olay_zamanlayici)
+            self.olay_zamanlayici = None
         self.dugmeleri_ayarla(False)
         self.durum.configure(text="İzleme durduruldu", fg=IKINCIL)
 

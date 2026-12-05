@@ -65,6 +65,15 @@ class Olcumcu:
             "rss_bayt": rss_bayt,
         }
 
+    def surec_bilgileri(self):
+        bilgiler = []
+        for pid in self.pid_listesi():
+            try:
+                bilgiler.append(self.surec_bilgisi(pid))
+            except (OSError, ValueError, IndexError):
+                continue
+        return bilgiler
+
     def olcum_al(self):
         sistem_toplam, sistem_bosta = self.sistem_cpu_zamani()
         bellek_toplam, bellek_kullanilabilir = self.bellek_bilgisi()
@@ -82,17 +91,14 @@ class Olcumcu:
 
         surecler_okundu = True
         try:
-            pidler = self.pid_listesi()
+            bilgiler = self.surec_bilgileri()
         except OSError:
             surecler_okundu = False
-            pidler = []
+            bilgiler = []
         surecler = []
         yeni_onceki = {}
-        for pid in pidler:
-            try:
-                bilgi = self.surec_bilgisi(pid)
-            except (OSError, ValueError, IndexError):
-                continue
+        for bilgi in bilgiler:
+            pid = bilgi["pid"]
             anahtar = (pid, bilgi["baslangic"])
             yeni_onceki[anahtar] = bilgi["cpu_zamani"]
             cpu_yuzde = None

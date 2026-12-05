@@ -19,14 +19,14 @@ python3 arayuz.py
 CPU ve RAM eşiklerini, örnekleme aralığını ve uyarı için gereken ardışık ölçüm sayısını ayarlayıp **İzlemeyi başlat** düğmesine basın. CPU ve RAM grafikleri son 36 ölçümü gösterir. Kesikli çizgi uyarı eşiğini işaretler.
 
 - **Süreç ayrıntıları** için bir tablo satırı seçin. Altında PID, üst sürecin PID’si (PPID), çekirdekteki süreç durumu, iş parçacığı sayısı ve fiziksel bellekte yerleşik alan (RSS) görünür.
-- **Süreç olayları** sekmesi iki ölçüm arasında ilk kez görülen ve listeden çıkan süreçleri gösterir. İlk ölçüm karşılaştırmanın başlangıcıdır. İkinci bir terminalde `sleep 10` çalıştırarak iki olayı da gözleyebilirsiniz.
+- **Süreç olayları** sekmesi yeni görülen ve listeden çıkan süreçleri gösterir. Süreçler, CPU/RAM ölçüm aralığından bağımsız olarak yarım saniyede bir taranır ve en yeni olay üstte görünür. İlk tarama karşılaştırmanın başlangıcıdır. İkinci bir terminalde `sleep 10` çalıştırarak iki olayı da gözleyebilirsiniz.
 - **Disk G/Ç’ye göre** seçeneği süreçleri toplam okuma ve yazma hızına göre sıralar. Hızlar `/proc/PID/io` sayaç farkından hesaplanır ve KiB/sn olarak gösterilir. Erişilemeyen sayaçlarda veya ilk ölçümde hız alanı `–` görünür.
 
 Uyarılar pencerenin altındaki **Uyarı geçmişi** alanında görünür ve `surec_uyarilari.log` dosyasına yazılır. Demoda RAM eşiğini `1`, aralığı `1` ve ardışık ölçüm sayısını `2` yaparak uyarıyı gözlemleyebilirsiniz.
 
 RAM kullanımı eşik üstünde kalırsa her **Ardışık ölçüm** adedinde bir hatırlatma daha gönderilir. Örneğin 2 saniyelik aralık ve 3 ardışık ölçümle, ilk RAM uyarısından sonra yaklaşık 6 saniyede bir yeni uyarı gelir. CPU her kesintisiz aşımda bir kez uyarı verir.
 
-**Arka plana al** düğmesi pencereyi küçültür ve izleme sürer. Pencereyi görev çubuğundan geri açabilirsiniz. Eşik koşulu gerçekleştiğinde küçük bir masaüstü bildirimi görünür. Sistem bildirimlerini kullanmak için `sudo apt install libnotify-bin` komutunu çalıştırabilirsiniz. Yerleşik konumu XFCE’de **Bildirimler → Görünüm → Varsayılan konum** ayarından sağ üst olarak seçebilirsiniz. Sistem bildirimi gönderilemezse uygulama sağ üstte kendi kısa bildirimini gösterir. Pencereyi kapatmak izlemeyi bitirir.
+Pencerenin kendi **küçültme** düğmesine bastığınızda izleme sürer. Pencereyi görev çubuğundan geri açabilirsiniz. Eşik koşulu gerçekleştiğinde ekranın sağ üst köşesinde küçük bir bildirim görünür. Yeni uyarı aynı kutudaki metni günceller. Son uyarıdan birkaç saniye sonra kutu gizlenir. Pencereyi kapatmak izlemeyi bitirir.
 
 ### Komut satırı
 
