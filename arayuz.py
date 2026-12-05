@@ -11,6 +11,7 @@ try:
 except ImportError:
     raise SystemExit("Grafik arayüz için python3-tk paketini kurun.") from None
 
+from masaustu_bildirimi import MasaustuBildirimi
 from olcum import Olcumcu
 from surec_io import SurecIOIzleyici
 from surec_olaylari import SurecOlayIzleyici
@@ -126,6 +127,7 @@ class KaynakGrafigi(tk.Frame):
 class IzlemePenceresi:
     def __init__(self, pencere):
         self.pencere = pencere
+        self.bildirim = MasaustuBildirimi(pencere)
         pencere.title("Pardus Süreç Uyarıcısı")
         pencere.geometry("960x680")
         pencere.minsize(770, 625)
@@ -152,8 +154,12 @@ class IzlemePenceresi:
         ust = tk.Frame(govde, bg=ZEMIN)
         ust.grid(row=0, column=0, sticky="ew", pady=(0, 12))
         etiket(ust, "Pardus Süreç Uyarıcısı", baslik).pack(side="left")
+        self.arka_plan_dugmesi = ttk.Button(
+            ust, text="Arka plana al", command=pencere.iconify, state="disabled",
+        )
+        self.arka_plan_dugmesi.pack(side="right", padx=(10, 0))
         self.durum = etiket(ust, "İzleme hazır", renk=IKINCIL)
-        self.durum.configure(wraplength=285, justify="right")
+        self.durum.configure(wraplength=200, justify="right")
         self.durum.pack(side="right", padx=(12, 0))
 
         grafikler = tk.Frame(govde, bg=ZEMIN)
@@ -356,6 +362,7 @@ class IzlemePenceresi:
                 zamanli = [f"{zaman:%Y-%m-%d %H:%M:%S}  {uyari}" for uyari in uyarilar]
                 yeni_kayit = "\n".join(zamanli) + "\n"
                 self.gecmise_yaz(self.uyari_gecmisi, yeni_kayit)
+                self.bildirim.bildir(uyarilar)
                 with VARSAYILAN_KAYIT.open("a", encoding="utf-8") as dosya:
                     dosya.write(yeni_kayit)
 
@@ -414,6 +421,7 @@ class IzlemePenceresi:
     def dugmeleri_ayarla(self, izleniyor):
         self.baslat_dugmesi.configure(state="disabled" if izleniyor else "normal")
         self.durdur_dugmesi.configure(state="normal" if izleniyor else "disabled")
+        self.arka_plan_dugmesi.configure(state="normal" if izleniyor else "disabled")
         for girdi in self.girdiler.values():
             girdi.configure(state="disabled" if izleniyor else "normal")
 
@@ -426,6 +434,7 @@ class IzlemePenceresi:
 
     def kapat(self):
         self.durdur()
+        self.bildirim.kapat()
         self.pencere.destroy()
 
 

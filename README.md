@@ -24,6 +24,8 @@ CPU ve RAM eşiklerini, örnekleme aralığını ve uyarı için gereken ardış
 
 Uyarılar pencerenin altındaki **Uyarı geçmişi** alanında görünür ve `surec_uyarilari.log` dosyasına yazılır. Demoda RAM eşiğini `1`, aralığı `1` ve ardışık ölçüm sayısını `2` yaparak uyarıyı gözlemleyebilirsiniz.
 
+**Arka plana al** düğmesi pencereyi küçültür ve izleme sürer. Pencereyi görev çubuğundan geri açabilirsiniz. Eşik koşulu gerçekleştiğinde küçük bir masaüstü bildirimi görünür. Sistem bildirimlerini kullanmak için `sudo apt install libnotify-bin` komutunu çalıştırabilirsiniz. Yerleşik konumu XFCE’de **Bildirimler → Görünüm → Varsayılan konum** ayarından sağ üst olarak seçebilirsiniz. Sistem bildirimi gönderilemezse uygulama sağ üstte kendi kısa bildirimini gösterir. Pencereyi kapatmak izlemeyi bitirir.
+
 ### Komut satırı
 
 Komut satırı sürümü Python 3 standart kütüphanesini kullanır.
