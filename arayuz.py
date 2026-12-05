@@ -12,6 +12,8 @@ except ImportError:
     raise SystemExit("Grafik arayüz için python3-tk paketini kurun.") from None
 
 from olcum import Olcumcu
+from surec_io import SurecIOIzleyici
+from surec_olaylari import SurecOlayIzleyici
 from surec_uyarici import (
     EsikIzleyici,
     VARSAYILAN_ARALIK,
@@ -36,6 +38,16 @@ CPU = "#72e2ca"
 RAM = "#ffca78"
 UYARI = "#ff9a87"
 GRAFIK_KAPASITESI = 36
+DURUM_ADLARI = {
+    "R": "Çalışıyor veya hazır",
+    "S": "Kesilebilir bekleme",
+    "D": "Kesilemez bekleme",
+    "T": "Durduruldu",
+    "t": "İzleme için durduruldu",
+    "Z": "Zombi",
+    "I": "Boşta",
+    "X": "Sonlandı",
+}
 
 
 def etiket(ebeveyn, metin, yazi=None, renk=METIN):
@@ -121,6 +133,9 @@ class IzlemePenceresi:
         pencere.protocol("WM_DELETE_WINDOW", self.kapat)
         self.zamanlayici = None
         self.surecler = []
+        self.surec_satirlari = {}
+        self.io_hizlari = {}
+        self.olay_satirlari = deque(maxlen=100)
 
         normal = font.nametofont("TkDefaultFont").actual("family")
         sabit = font.nametofont("TkFixedFont").actual("family")
@@ -183,16 +198,21 @@ class IzlemePenceresi:
         tablo_ustu.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 5))
         etiket(tablo_ustu, "Süreçler", bolum).pack(side="left")
         self.siralama = ttk.Combobox(
-            tablo_ustu, values=("CPU’ya göre", "RAM’e göre"), state="readonly", width=14
+            tablo_ustu, values=("CPU’ya göre", "RAM’e göre", "Disk G/Ç’ye göre"),
+            state="readonly", width=17,
         )
         self.siralama.current(1)
         self.siralama.pack(side="right")
         self.siralama.bind("<<ComboboxSelected>>", self.tabloyu_guncelle)
 
-        self.tablo = ttk.Treeview(tablo, columns=("pid", "ad", "cpu", "ram"), show="headings", height=5)
+        self.tablo = ttk.Treeview(
+            tablo, columns=("pid", "ad", "cpu", "ram", "okuma", "yazma"),
+            show="headings", height=4, selectmode="browse",
+        )
         for sutun, ad, boyut, esnek in (
-            ("pid", "PID", 92, False), ("ad", "Süreç adı", 260, True),
-            ("cpu", "CPU (%)", 95, False), ("ram", "RAM (%)", 95, False),
+            ("pid", "PID", 65, False), ("ad", "Süreç adı", 158, True),
+            ("cpu", "CPU (%)", 75, False), ("ram", "RAM (%)", 75, False),
+            ("okuma", "Okuma (KiB/sn)", 115, False), ("yazma", "Yazma (KiB/sn)", 115, False),
         ):
             konum = "w" if esnek else "e"
             self.tablo.heading(sutun, text=ad, anchor=konum)
@@ -202,22 +222,35 @@ class IzlemePenceresi:
         kaydir = ttk.Scrollbar(tablo, orient="vertical", command=self.tablo.yview)
         kaydir.grid(row=1, column=1, sticky="ns")
         self.tablo.configure(yscrollcommand=kaydir.set)
+        self.tablo.bind("<<TreeviewSelect>>", self.surec_detayini_goster)
 
-        alt = tk.Frame(govde, bg=PANEL, padx=12, pady=8)
+        self.surec_detayi = etiket(tablo, "Ayrıntılarını görmek için bir süreç seçin.", renk=IKINCIL)
+        self.surec_detayi.configure(height=2, justify="left")
+        self.surec_detayi.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(5, 0))
+
+        alt = ttk.Notebook(govde)
         alt.grid(row=4, column=0, sticky="ew", pady=(12, 0))
-        alt.columnconfigure(0, weight=1)
-        etiket(alt, "Uyarı geçmişi", bolum).grid(row=0, column=0, sticky="w")
-        etiket(alt, str(VARSAYILAN_KAYIT), renk=IKINCIL).grid(row=0, column=1, sticky="e")
-        self.uyari_gecmisi = tk.Text(
-            alt, height=3, width=1, bg=PANEL, fg=UYARI, wrap="word", relief="flat",
+        uyarilar = tk.Frame(alt, bg=PANEL, padx=10, pady=3)
+        olaylar = tk.Frame(alt, bg=PANEL, padx=10, pady=3)
+        alt.add(uyarilar, text="Uyarı geçmişi")
+        alt.add(olaylar, text="Süreç olayları")
+        self.uyari_gecmisi = self.gecmis_kutusu(uyarilar, normal, UYARI)
+        self.olay_gecmisi = self.gecmis_kutusu(olaylar, normal, METIN)
+        self.gecmise_yaz(self.olay_gecmisi, "Ölçümler arasında görülen değişiklikler burada görünür.", "bilgi")
+        self.gecmisi_yukle()
+
+    def gecmis_kutusu(self, ebeveyn, normal, renk):
+        ebeveyn.columnconfigure(0, weight=1)
+        kutu = tk.Text(
+            ebeveyn, height=3, width=1, bg=PANEL, fg=renk, wrap="word", relief="flat",
             padx=3, pady=5, highlightthickness=0, font=(normal, 11), state="disabled",
         )
-        self.uyari_gecmisi.grid(row=1, column=0, columnspan=2, sticky="ew")
-        self.uyari_gecmisi.tag_configure("bilgi", foreground=IKINCIL)
-        kaydir = ttk.Scrollbar(alt, orient="vertical", command=self.uyari_gecmisi.yview)
-        kaydir.grid(row=1, column=2, sticky="ns")
-        self.uyari_gecmisi.configure(yscrollcommand=kaydir.set)
-        self.gecmisi_yukle()
+        kutu.grid(row=0, column=0, sticky="ew")
+        kutu.tag_configure("bilgi", foreground=IKINCIL)
+        kaydir = ttk.Scrollbar(ebeveyn, orient="vertical", command=kutu.yview)
+        kaydir.grid(row=0, column=1, sticky="ns")
+        kutu.configure(yscrollcommand=kaydir.set)
+        return kutu
 
     def gecmisi_yukle(self):
         try:
@@ -226,18 +259,17 @@ class IzlemePenceresi:
         except FileNotFoundError:
             gecmis = ""
         except OSError as hata:
-            self.uyari_metni_ekle(f"Kayıt dosyası okunamadı: {hata}", "bilgi")
+            self.gecmise_yaz(self.uyari_gecmisi, f"Kayıt dosyası okunamadı: {hata}", "bilgi")
             return
 
         if gecmis:
-            self.uyari_metni_ekle(gecmis + "\n")
+            self.gecmise_yaz(self.uyari_gecmisi, gecmis + "\n")
         else:
-            self.uyari_metni_ekle("Eşik art arda aşıldığında uyarılar burada görünür.", "bilgi")
+            self.gecmise_yaz(self.uyari_gecmisi, "Eşik art arda aşıldığında uyarılar burada görünür.", "bilgi")
 
-    def uyari_metni_ekle(self, metin, etiket_adi=""):
-        kutu = self.uyari_gecmisi
+    def gecmise_yaz(self, kutu, metin, etiket_adi="", bastan=False):
         kutu.configure(state="normal")
-        if kutu.tag_ranges("bilgi"):
+        if bastan or kutu.tag_ranges("bilgi"):
             kutu.delete("1.0", "end")
         kutu.insert("end", metin, etiket_adi)
         kutu.see("end")
@@ -266,6 +298,9 @@ class IzlemePenceresi:
                        padding=(5, 4), font=(normal, 10, "bold"))
         stil.map("Treeview.Heading", background=[("active", CIZGI)])
         stil.map("Treeview", background=[("selected", CIZGI)], foreground=[("selected", METIN)])
+        stil.configure("TNotebook", background=ZEMIN, borderwidth=0)
+        stil.configure("TNotebook.Tab", background=ZEMIN, foreground=IKINCIL, padding=(11, 6), **kenar)
+        stil.map("TNotebook.Tab", background=[("selected", PANEL)], foreground=[("selected", METIN)])
 
     def baslat(self):
         if self.zamanlayici is not None:
@@ -286,6 +321,8 @@ class IzlemePenceresi:
             return
 
         self.olcumcu = Olcumcu()
+        self.olay_izleyici = SurecOlayIzleyici()
+        self.io_izleyici = SurecIOIzleyici(proc_kok=self.olcumcu.proc_kok)
         self.esik_izleyici = EsikIzleyici(cpu_esik, ram_esik, ardisik)
         self.cpu.sifirla(cpu_esik)
         self.ram.sifirla(ram_esik)
@@ -304,12 +341,21 @@ class IzlemePenceresi:
             self.cpu.guncelle(kullanimlar["CPU"], sayaclar["CPU"], gereken)
             self.ram.guncelle(kullanimlar["RAM"], sayaclar["RAM"], gereken)
             self.surecler = olcum["surecler"]
+            self.io_hizlari = self.io_izleyici.guncelle(self.surecler)
             self.tabloyu_guncelle()
+            if olcum["surecler_okundu"]:
+                olaylar = self.olay_izleyici.guncelle(self.surecler)
+                if olaylar:
+                    self.olay_satirlari.extend(
+                        f"{zaman:%H:%M:%S}  {olay}  ·  PID {pid}  ·  {gorunen_surec_adi(ad)}\n"
+                        for olay, pid, ad in olaylar
+                    )
+                    self.gecmise_yaz(self.olay_gecmisi, "".join(self.olay_satirlari), bastan=True)
 
             if uyarilar:
                 zamanli = [f"{zaman:%Y-%m-%d %H:%M:%S}  {uyari}" for uyari in uyarilar]
                 yeni_kayit = "\n".join(zamanli) + "\n"
-                self.uyari_metni_ekle(yeni_kayit)
+                self.gecmise_yaz(self.uyari_gecmisi, yeni_kayit)
                 with VARSAYILAN_KAYIT.open("a", encoding="utf-8") as dosya:
                     dosya.write(yeni_kayit)
 
@@ -321,19 +367,49 @@ class IzlemePenceresi:
             messagebox.showerror("İzleme hatası", str(hata), parent=self.pencere)
 
     def tabloyu_guncelle(self, _olay=None):
-        alan = "cpu_yuzde" if self.siralama.current() == 0 else "ram_yuzde"
-        satirlar = en_yuksek_surecler(self.surecler, alan, 12)
+        siralama = self.siralama.current()
+        if siralama == 2:
+            olculebilen = (surec for surec in self.surecler if surec["pid"] in self.io_hizlari)
+            satirlar = sorted(olculebilen, key=lambda surec: sum(self.io_hizlari[surec["pid"]]), reverse=True)[:12]
+        else:
+            alan = "cpu_yuzde" if siralama == 0 else "ram_yuzde"
+            satirlar = en_yuksek_surecler(self.surecler, alan, 12)
         secim = self.tablo.selection()
         kaydirma = self.tablo.yview()[0]
         self.tablo.delete(*self.tablo.get_children())
+        self.surec_satirlari = {}
         for sira, surec in enumerate(satirlar):
+            pid = surec["pid"]
+            kimlik = f"{pid}:{surec['baslangic']}"
+            self.surec_satirlari[kimlik] = surec
+            hizlar = self.io_hizlari.get(pid)
+            okuma, yazma = (f"{hiz / 1024:.1f}" for hiz in hizlar) if hizlar is not None else ("–", "–")
             self.tablo.insert(
-                "", "end", iid=str(surec["pid"]), tags=("cift",) if sira % 2 == 0 else (),
-                values=(surec["pid"], gorunen_surec_adi(surec["ad"]),
-                        yuzde_metni(surec["cpu_yuzde"]), yuzde_metni(surec["ram_yuzde"])),
+                "", "end", iid=kimlik, tags=("cift",) if sira % 2 == 0 else (),
+                values=(pid, gorunen_surec_adi(surec["ad"]), yuzde_metni(surec["cpu_yuzde"]),
+                        yuzde_metni(surec["ram_yuzde"]), okuma, yazma),
             )
-        self.tablo.selection_set([pid for pid in secim if self.tablo.exists(pid)])
+        self.tablo.selection_set([kimlik for kimlik in secim if self.tablo.exists(kimlik)])
         self.tablo.yview_moveto(kaydirma)
+        self.surec_detayini_goster()
+
+    def surec_detayini_goster(self, _olay=None):
+        secim = self.tablo.selection()
+        if not secim:
+            metin = "Ayrıntılarını görmek için bir süreç seçin."
+            if self.siralama.current() == 2 and not self.surec_satirlari:
+                metin = "Disk hızlarını göstermek için iki okunabilir ölçüm gerekiyor."
+            self.surec_detayi.configure(text=metin)
+            return
+
+        surec = self.surec_satirlari[secim[0]]
+        durum = surec["durum"]
+        self.surec_detayi.configure(text=(
+            f"PID {surec['pid']}    Üst süreç (PPID) {surec['ppid']}    "
+            f"Durum {durum} · {DURUM_ADLARI.get(durum, 'Bilinmiyor')}\n"
+            f"İş parçacığı {surec['is_parcacigi']}    "
+            f"Yerleşik bellek (RSS) {surec['rss_bayt'] / 1024**2:.1f} MiB"
+        ))
 
     def dugmeleri_ayarla(self, izleniyor):
         self.baslat_dugmesi.configure(state="disabled" if izleniyor else "normal")

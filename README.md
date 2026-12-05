@@ -16,7 +16,11 @@ sudo apt install python3 python3-tk
 python3 arayuz.py
 ```
 
-CPU ve RAM eşiklerini, örnekleme aralığını ve uyarı için gereken ardışık ölçüm sayısını ayarlayıp **İzlemeyi başlat** düğmesine basın. CPU ve RAM grafikleri son 36 ölçümü gösterir. Kesikli çizgi uyarı eşiğini işaretler. Süreç tablosunu CPU veya RAM kullanımına göre sıralayabilirsiniz.
+CPU ve RAM eşiklerini, örnekleme aralığını ve uyarı için gereken ardışık ölçüm sayısını ayarlayıp **İzlemeyi başlat** düğmesine basın. CPU ve RAM grafikleri son 36 ölçümü gösterir. Kesikli çizgi uyarı eşiğini işaretler.
+
+- **Süreç ayrıntıları** için bir tablo satırı seçin. Altında PID, üst sürecin PID’si (PPID), çekirdekteki süreç durumu, iş parçacığı sayısı ve fiziksel bellekte yerleşik alan (RSS) görünür.
+- **Süreç olayları** sekmesi iki ölçüm arasında ilk kez görülen ve listeden çıkan süreçleri gösterir. İlk ölçüm karşılaştırmanın başlangıcıdır. İkinci bir terminalde `sleep 10` çalıştırarak iki olayı da gözleyebilirsiniz.
+- **Disk G/Ç’ye göre** seçeneği süreçleri toplam okuma ve yazma hızına göre sıralar. Hızlar `/proc/PID/io` sayaç farkından hesaplanır ve KiB/sn olarak gösterilir. Erişilemeyen sayaçlarda veya ilk ölçümde hız alanı `–` görünür.
 
 Uyarılar pencerenin altındaki **Uyarı geçmişi** alanında görünür ve `surec_uyarilari.log` dosyasına yazılır. Demoda RAM eşiğini `1`, aralığı `1` ve ardışık ölçüm sayısını `2` yaparak uyarıyı gözlemleyebilirsiniz.
 

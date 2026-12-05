@@ -43,10 +43,7 @@ class Olcumcu:
         return toplam, kullanilabilir
 
     def pid_listesi(self):
-        try:
-            return sorted(int(ad) for ad in os.listdir(self.proc_kok) if ad.isdigit())
-        except OSError:
-            return []
+        return sorted(int(ad) for ad in os.listdir(self.proc_kok) if ad.isdecimal())
 
     def surec_bilgisi(self, pid):
         icerik = _dosya_oku(self._yol(pid, "stat"))
@@ -57,8 +54,16 @@ class Olcumcu:
         cpu_zamani = int(alanlar[11]) + int(alanlar[12])
         baslangic = int(alanlar[19])
         rss_bayt = max(int(alanlar[21]), 0) * self.sayfa_boyutu
-        return {"pid": pid, "ad": ad, "cpu_zamani": cpu_zamani,
-                "baslangic": baslangic, "rss_bayt": rss_bayt}
+        return {
+            "pid": pid,
+            "ad": ad,
+            "durum": alanlar[0],
+            "ppid": int(alanlar[1]),
+            "is_parcacigi": int(alanlar[17]),
+            "cpu_zamani": cpu_zamani,
+            "baslangic": baslangic,
+            "rss_bayt": rss_bayt,
+        }
 
     def olcum_al(self):
         sistem_toplam, sistem_bosta = self.sistem_cpu_zamani()
@@ -75,9 +80,15 @@ class Olcumcu:
 
         ram_yuzde = round(100.0 * (bellek_toplam - bellek_kullanilabilir) / bellek_toplam, 1)
 
+        surecler_okundu = True
+        try:
+            pidler = self.pid_listesi()
+        except OSError:
+            surecler_okundu = False
+            pidler = []
         surecler = []
         yeni_onceki = {}
-        for pid in self.pid_listesi():
+        for pid in pidler:
             try:
                 bilgi = self.surec_bilgisi(pid)
             except (OSError, ValueError, IndexError):
@@ -91,6 +102,11 @@ class Olcumcu:
             surecler.append({
                 "pid": pid,
                 "ad": bilgi["ad"],
+                "durum": bilgi["durum"],
+                "ppid": bilgi["ppid"],
+                "is_parcacigi": bilgi["is_parcacigi"],
+                "baslangic": bilgi["baslangic"],
+                "rss_bayt": bilgi["rss_bayt"],
                 "cpu_yuzde": cpu_yuzde,
                 "ram_yuzde": round(100.0 * bilgi["rss_bayt"] / bellek_toplam, 1),
             })
@@ -101,6 +117,7 @@ class Olcumcu:
             "cpu_yuzde": sistem_cpu,
             "ram_yuzde": ram_yuzde,
             "surecler": surecler,
+            "surecler_okundu": surecler_okundu,
         }
 
 

@@ -23,14 +23,21 @@ VARSAYILAN_KAYIT = Path("surec_uyarilari.log")
 class Surec(TypedDict):
     pid: int
     ad: str
+    durum: str
+    ppid: int
+    is_parcacigi: int
+    baslangic: int
+    rss_bayt: int
     cpu_yuzde: Optional[float]
     ram_yuzde: float
 
 
 class Olcum(TypedDict):
+    zaman: float
     cpu_yuzde: Optional[float]
     ram_yuzde: float
     surecler: List[Surec]
+    surecler_okundu: bool
 
 
 class EsikIzleyici:
