@@ -59,10 +59,18 @@ class KaynakGrafigi(tk.Frame):
         self.grafik.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(4, 2))
         self.grafik.bind("<Configure>", self.ciz)
 
-    def guncelle(self, deger):
+    def guncelle(self, deger, asim_sayisi, gereken):
         self.gecmis.append(deger)
-        renk = UYARI if deger is not None and deger > self.esik else METIN
-        self.deger.configure(text=yuzde_metni(deger), fg=renk)
+        if deger is None:
+            durum = "Ölçüm bekleniyor"
+        elif asim_sayisi == 0:
+            durum = "Eşik aşılmadı"
+        elif asim_sayisi < gereken:
+            durum = f"Ardışık aşım {asim_sayisi}/{gereken}"
+        else:
+            durum = "Uyarı verildi"
+        self.esik_yazisi.configure(text=f"Eşik {yuzde_metni(self.esik)} · {durum}")
+        self.deger.configure(text=yuzde_metni(deger), fg=UYARI if asim_sayisi else METIN)
         self.ciz()
 
     def sifirla(self, esik):
@@ -209,9 +217,31 @@ class IzlemePenceresi:
         kaydir = ttk.Scrollbar(alt, orient="vertical", command=self.uyari_gecmisi.yview)
         kaydir.grid(row=1, column=2, sticky="ns")
         self.uyari_gecmisi.configure(yscrollcommand=kaydir.set)
-        self.uyari_gecmisi.configure(state="normal")
-        self.uyari_gecmisi.insert("end", "Bu oturumda henüz uyarı yok.", "bilgi")
-        self.uyari_gecmisi.configure(state="disabled")
+        self.gecmisi_yukle()
+
+    def gecmisi_yukle(self):
+        try:
+            with VARSAYILAN_KAYIT.open(encoding="utf-8", errors="replace") as dosya:
+                gecmis = "".join(deque(dosya, maxlen=100)).rstrip("\n")
+        except FileNotFoundError:
+            gecmis = ""
+        except OSError as hata:
+            self.uyari_metni_ekle(f"Kayıt dosyası okunamadı: {hata}", "bilgi")
+            return
+
+        if gecmis:
+            self.uyari_metni_ekle(gecmis + "\n")
+        else:
+            self.uyari_metni_ekle("Eşik art arda aşıldığında uyarılar burada görünür.", "bilgi")
+
+    def uyari_metni_ekle(self, metin, etiket_adi=""):
+        kutu = self.uyari_gecmisi
+        kutu.configure(state="normal")
+        if kutu.tag_ranges("bilgi"):
+            kutu.delete("1.0", "end")
+        kutu.insert("end", metin, etiket_adi)
+        kutu.see("end")
+        kutu.configure(state="disabled")
 
     def bicimleri_ayarla(self, normal, sabit):
         stil = ttk.Style(self.pencere)
@@ -268,21 +298,18 @@ class IzlemePenceresi:
             olcum = self.olcumcu.olcum_al()
             zaman = datetime.now()
             kullanimlar = {"CPU": olcum["cpu_yuzde"], "RAM": olcum["ram_yuzde"]}
-            self.cpu.guncelle(kullanimlar["CPU"])
-            self.ram.guncelle(kullanimlar["RAM"])
+            uyarilar = self.esik_izleyici.uyarilar(kullanimlar)
+            sayaclar = self.esik_izleyici.sayaclar
+            gereken = self.esik_izleyici.ardisik
+            self.cpu.guncelle(kullanimlar["CPU"], sayaclar["CPU"], gereken)
+            self.ram.guncelle(kullanimlar["RAM"], sayaclar["RAM"], gereken)
             self.surecler = olcum["surecler"]
             self.tabloyu_guncelle()
 
-            uyarilar = self.esik_izleyici.uyarilar(kullanimlar)
             if uyarilar:
                 zamanli = [f"{zaman:%Y-%m-%d %H:%M:%S}  {uyari}" for uyari in uyarilar]
                 yeni_kayit = "\n".join(zamanli) + "\n"
-                self.uyari_gecmisi.configure(state="normal")
-                if self.uyari_gecmisi.tag_ranges("bilgi"):
-                    self.uyari_gecmisi.delete("1.0", "end")
-                self.uyari_gecmisi.insert("end", yeni_kayit)
-                self.uyari_gecmisi.see("end")
-                self.uyari_gecmisi.configure(state="disabled")
+                self.uyari_metni_ekle(yeni_kayit)
                 with VARSAYILAN_KAYIT.open("a", encoding="utf-8") as dosya:
                     dosya.write(yeni_kayit)
 
