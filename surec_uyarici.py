@@ -41,9 +41,12 @@ class Olcum(TypedDict):
 
 
 class EsikIzleyici:
-    def __init__(self, cpu_esik: float, ram_esik: float, ardisik: int):
+    def __init__(
+        self, cpu_esik: float, ram_esik: float, ardisik: int, *, ram_uyarisini_yinele: bool = False
+    ):
         self.esikler = {"CPU": cpu_esik, "RAM": ram_esik}
         self.ardisik = ardisik
+        self.ram_uyarisini_yinele = ram_uyarisini_yinele
         self.sayaclar = {"CPU": 0, "RAM": 0}
 
     def uyarilar(self, kullanimlar: Dict[str, Optional[float]]) -> List[str]:
@@ -55,10 +58,12 @@ class EsikIzleyici:
                 continue
 
             self.sayaclar[kaynak] += 1
-            if self.sayaclar[kaynak] == self.ardisik:
+            asim_sayisi = self.sayaclar[kaynak]
+            ram_tekrari = kaynak == "RAM" and self.ram_uyarisini_yinele
+            if asim_sayisi == self.ardisik or (ram_tekrari and asim_sayisi % self.ardisik == 0):
                 uyarilar.append(
                     f"UYARI: Sistem {kaynak} kullanımı {yuzde_metni(kullanim)}. "
-                    f"{yuzde_metni(esik)} eşiği {self.ardisik} ölçümdür aşılıyor."
+                    f"{yuzde_metni(esik)} eşiği {asim_sayisi} ölçümdür aşılıyor."
                 )
         return uyarilar
 
