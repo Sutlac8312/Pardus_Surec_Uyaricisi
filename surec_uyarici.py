@@ -42,15 +42,15 @@ class Olcum(TypedDict):
 
 class EsikIzleyici:
     def __init__(
-        self, cpu_esik: float, ram_esik: float, ardisik: int, *, ram_uyarisini_yinele: bool = False
+        self, cpu_esik: float, ram_esik: float, ardisik: int, *, uyarilari_yinele: bool = False
     ):
         self.esikler = {"CPU": cpu_esik, "RAM": ram_esik}
         self.ardisik = ardisik
-        self.ram_uyarisini_yinele = ram_uyarisini_yinele
+        self.uyarilari_yinele = uyarilari_yinele
         self.sayaclar = {"CPU": 0, "RAM": 0}
 
-    def uyarilar(self, kullanimlar: Dict[str, Optional[float]]) -> List[str]:
-        uyarilar = []
+    def uyarilar(self, kullanimlar: Dict[str, Optional[float]]) -> Dict[str, str]:
+        uyarilar = {}
         for kaynak, esik in self.esikler.items():
             kullanim = kullanimlar[kaynak]
             if kullanim is None or kullanim <= esik:
@@ -59,9 +59,9 @@ class EsikIzleyici:
 
             self.sayaclar[kaynak] += 1
             asim_sayisi = self.sayaclar[kaynak]
-            ram_tekrari = kaynak == "RAM" and self.ram_uyarisini_yinele
-            if asim_sayisi == self.ardisik or (ram_tekrari and asim_sayisi % self.ardisik == 0):
-                uyarilar.append(
+            tekrar = self.uyarilari_yinele and asim_sayisi % self.ardisik == 0
+            if asim_sayisi == self.ardisik or tekrar:
+                uyarilar[kaynak] = (
                     f"UYARI: Sistem {kaynak} kullanımı {yuzde_metni(kullanim)}. "
                     f"{yuzde_metni(esik)} eşiği {asim_sayisi} ölçümdür aşılıyor."
                 )
@@ -194,7 +194,7 @@ def main() -> int:
                 surec_listesini_goster(olcum["surecler"], "cpu_yuzde", "CPU", secenekler.surec_sayisi)
                 surec_listesini_goster(olcum["surecler"], "ram_yuzde", "RAM", secenekler.surec_sayisi)
 
-                for uyari in esik_izleyici.uyarilar(kullanimlar):
+                for uyari in esik_izleyici.uyarilar(kullanimlar).values():
                     print(uyari, flush=True)
                     print(f"{zaman} {uyari}", file=kayit, flush=True)
 

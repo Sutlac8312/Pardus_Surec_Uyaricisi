@@ -327,7 +327,7 @@ class IzlemePenceresi:
         self.olcumcu = Olcumcu()
         self.olay_izleyici = SurecOlayIzleyici()
         self.io_izleyici = SurecIOIzleyici(proc_kok=self.olcumcu.proc_kok)
-        self.esik_izleyici = EsikIzleyici(cpu_esik, ram_esik, ardisik, ram_uyarisini_yinele=True)
+        self.esik_izleyici = EsikIzleyici(cpu_esik, ram_esik, ardisik, uyarilari_yinele=True)
         self.cpu.sifirla(cpu_esik)
         self.ram.sifirla(ram_esik)
         self.dugmeleri_ayarla(True)
@@ -367,7 +367,7 @@ class IzlemePenceresi:
             self.tabloyu_guncelle()
 
             if uyarilar:
-                zamanli = [f"{zaman:%Y-%m-%d %H:%M:%S}  {uyari}" for uyari in uyarilar]
+                zamanli = [f"{zaman:%Y-%m-%d %H:%M:%S}  {uyari}" for uyari in uyarilar.values()]
                 yeni_kayit = "\n".join(zamanli) + "\n"
                 self.gecmise_yaz(self.uyari_gecmisi, yeni_kayit)
                 self.bildirim.bildir(uyarilar)

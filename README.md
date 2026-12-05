@@ -24,9 +24,9 @@ CPU ve RAM eşiklerini, örnekleme aralığını ve uyarı için gereken ardış
 
 Uyarılar pencerenin altındaki **Uyarı geçmişi** alanında görünür ve `surec_uyarilari.log` dosyasına yazılır. Demoda RAM eşiğini `1`, aralığı `1` ve ardışık ölçüm sayısını `2` yaparak uyarıyı gözlemleyebilirsiniz.
 
-RAM kullanımı eşik üstünde kalırsa her **Ardışık ölçüm** adedinde bir hatırlatma daha gönderilir. Örneğin 2 saniyelik aralık ve 3 ardışık ölçümle, ilk RAM uyarısından sonra yaklaşık 6 saniyede bir yeni uyarı gelir. CPU her kesintisiz aşımda bir kez uyarı verir.
+CPU veya RAM kullanımı eşik üstünde kalırsa ilgili kaynak için her **Ardışık ölçüm** grubunda bir hatırlatma gönderilir. Örneğin 2 saniyelik aralık ve 3 ardışık ölçümle, ilk uyarıdan sonra yaklaşık 6 saniyede bir yeni uyarı gelir.
 
-Pencerenin kendi **küçültme** düğmesine bastığınızda izleme sürer. Pencereyi görev çubuğundan geri açabilirsiniz. Eşik koşulu gerçekleştiğinde ekranın sağ üst köşesinde küçük bir bildirim görünür. Yeni uyarı aynı kutudaki metni günceller. Son uyarıdan birkaç saniye sonra kutu gizlenir. Pencereyi kapatmak izlemeyi bitirir.
+Pencerenin kendi **küçültme** düğmesine bastığınızda izleme sürer. Pencereyi görev çubuğundan geri açabilirsiniz. Ekranın sağ üstünde CPU ve RAM için en fazla birer bildirim kartı görünür. Her yeni uyarı yalnızca ilgili kartı günceller. Kartlar son uyarılarından birkaç saniye sonra ayrı ayrı gizlenir. Pencereyi kapatmak izlemeyi bitirir.
 
 ### Komut satırı
 
